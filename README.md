@@ -1,4 +1,4 @@
-# Imlaa TTS service
+# SpellyCraft TTS service
 
 The Express service handles authenticated text-to-speech only. Supabase
 PostgREST, protected by RLS, is the application's data API; the service does

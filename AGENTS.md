@@ -1,6 +1,6 @@
 # Backend Agent Instructions & Governance (AGENTS.md)
 
-This service is a hardened, authenticated text-to-speech (TTS) microservice for the Imlaa platform.
+This service is a hardened, authenticated text-to-speech (TTS) microservice for the SpellyCraft platform.
 
 ---
 
