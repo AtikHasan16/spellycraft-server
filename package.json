@@ -1,7 +1,7 @@
 {
-  "name": "imlaa-server",
+  "name": "spellycraft-server",
   "version": "1.0.0",
-  "description": "Authenticated text-to-speech service for Imlaa",
+  "description": "Authenticated text-to-speech service for SpellyCraft",
   "main": "index.js",
   "type": "module",
   "scripts": {
