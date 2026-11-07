@@ -20,6 +20,7 @@ never accepts vocabulary text from the browser.
 | `providers/mistral.js` | Mistral API request |
 | `providers/gemini.js` | Gemini API request |
 | `providers/groq.js` | Groq API request |
+| `providers/nvidiaNim.js` | NVIDIA NIM API request |
 | `providers/providerHttp.js` | Shared provider HTTP and chat-response helpers |
 
 Both generation endpoints are authenticated and limited by IP and Supabase
@@ -41,7 +42,11 @@ When diagnosing a rejection, verify that the `*_MODEL` setting belongs to the
 provider selected by the matching `*_API_KEY`, that the account can access the
 model, and that Render has redeployed after environment changes. OpenRouter
 model IDs use the provider's exact catalog ID; Mistral, Gemini, and Groq use
-their own provider-specific model IDs. The admin page shows only sanitized
+their own provider-specific model IDs. NVIDIA NIM uses the OpenAI-compatible
+`https://integrate.api.nvidia.com/v1/chat/completions` endpoint; configure
+`NVIDIA_NIM_API_KEY` and an available `NVIDIA_NIM_MODEL` in the server
+environment. Apply `20261108_add_nvidia_nim_ai_provider.sql` in Supabase after
+the initial AI migration so analytics can store NIM usage. The admin page shows only sanitized
 status codes, so use the provider dashboard to inspect account access/quota;
 never paste API keys or raw provider responses into client logs.
 
