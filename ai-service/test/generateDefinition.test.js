@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createAiConfig } from "../config.js";
+import {
+  AiGenerationError,
+  createGenerationService,
+} from "../generateDefinition.js";
+import { ProviderRequestError } from "../providers/providerHttp.js";
+
+function configFor(overrides = {}) {
+  return createAiConfig({
+    OPENROUTER_API_KEY: "test-openrouter",
+    MISTRAL_API_KEY: "test-mistral",
+    AI_MAX_DEFINITION_WORDS: "30",
+    ...overrides,
+  });
+}
+
+test("meaning generation falls back and keeps the translation to one word", async () => {
+  const config = configFor();
+  const generate = createGenerationService(config, {
+    openrouter: async () => {
+      throw new ProviderRequestError("PROVIDER_RATE_LIMITED");
+    },
+    mistral: async () => ({
+      text: JSON.stringify({
+        meaning: "berhasil mencapai tujuan",
+      }),
+      usage: { inputTokens: 18, outputTokens: 22, totalTokens: 40 },
+    }),
+  });
+
+  const result = await generate("achieve", "meaning", "id");
+  assert.equal(result.provider, "mistral");
+  assert.equal(result.meaning, "berhasil");
+  assert.equal(result.definition, null);
+  assert.equal(result.usage.totalTokens, 40);
+  assert.deepEqual(
+    result.attempts.map(({ provider, status, error_code }) => ({
+      provider,
+      status,
+      error_code,
+    })),
+    [
+      {
+        provider: "openrouter",
+        status: "error",
+        error_code: "PROVIDER_RATE_LIMITED",
+      },
+      { provider: "mistral", status: "success", error_code: null },
+    ],
+  );
+});
+
+test("limits returned English definitions to the configured maximum word count", async () => {
+  const config = configFor({
+    AI_MAX_DEFINITION_WORDS: "5",
+    AI_PROVIDER_ORDER: "openrouter",
+  });
+  const generate = createGenerationService(config, {
+    openrouter: async ({ prompt }) => {
+      assert.match(prompt, /no more than 5 words/);
+      return {
+        text: JSON.stringify({
+          definition: "A long definition containing more than five total words.",
+        }),
+        usage: {},
+      };
+    },
+  });
+
+  const result = await generate("word", "definition", "en");
+  assert.equal(result.meaning, null);
+  assert.equal(result.definition, "A long definition containing more");
+  assert.equal(result.usage.totalTokens, null);
+});
+
+test("uses a fallback provider when model output is malformed", async () => {
+  const config = configFor();
+  const generate = createGenerationService(config, {
+    openrouter: async () => ({
+      text: "not JSON",
+      usage: { inputTokens: 4, outputTokens: 3 },
+    }),
+    mistral: async () => ({
+      text: '{"meaning":"meaning","definition":"A concise explanation of this vocabulary word."}',
+      usage: { inputTokens: 5, outputTokens: 8 },
+    }),
+  });
+
+  const result = await generate("example", "definition", "en");
+  assert.equal(result.provider, "mistral");
+  assert.equal(result.attempts[0].error_code, "INVALID_MODEL_OUTPUT");
+  assert.equal(result.attempts[0].total_tokens, 7);
+});
+
+test("fails explicitly when no provider is configured", async () => {
+  const config = configFor({
+    OPENROUTER_API_KEY: "",
+    MISTRAL_API_KEY: "",
+    AI_PROVIDER_ORDER: "openrouter,mistral",
+  });
+  const generate = createGenerationService(config, {});
+
+  await assert.rejects(
+    generate("word", "definition", "en"),
+    (error) =>
+      error instanceof AiGenerationError &&
+      error.code === "NO_PROVIDER_CONFIGURED" &&
+      error.attempts.length === 0,
+  );
+});
+
+test("rejects malformed generation output and falls back without exposing provider details", async () => {
+  const config = configFor({ AI_PROVIDER_ORDER: "openrouter" });
+  const generate = createGenerationService(config, {
+    openrouter: async () => ({
+      text: '{"meaning":"","definition":""}',
+      usage: {},
+    }),
+  });
+
+  await assert.rejects(
+    generate("word", "definition", "en"),
+    (error) =>
+      error instanceof AiGenerationError &&
+      error.code === "ALL_PROVIDERS_FAILED" &&
+      error.attempts[0].error_code === "INVALID_MODEL_OUTPUT",
+  );
+});

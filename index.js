@@ -11,6 +11,10 @@ import { rateLimit } from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { EdgeTTS } from "node-edge-tts";
 import { createRequireSupabaseAuth } from "./middleware/requireSupabaseAuth.js";
+import {
+  AiServiceConfigurationError,
+  createAiServiceApp,
+} from "./ai-service/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -84,7 +88,13 @@ app.use((_req, res, next) => {
 });
 
 // Request Timeout Protection (Phase 3.3 Reliability - 10s max)
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  if (
+    req.path.startsWith("/api/ai/") ||
+    req.path === "/api/admin/ai-usage"
+  ) {
+    return next();
+  }
   res.setTimeout(10000, () => {
     if (!res.headersSent) {
       res.status(504).json({
@@ -170,6 +180,7 @@ const ttsUserLimiter = rateLimit({
 });
 
 app.use("/api/tts", ttsIpLimiter);
+app.use("/api/ai", express.json({ limit: "2kb", strict: true }));
 app.use(express.json({ limit: "4kb" }));
 
 // Basic liveness check
@@ -538,6 +549,25 @@ app.post(
     handleAudioCache(req, res).catch(next);
   },
 );
+
+try {
+  app.use(createAiServiceApp());
+  console.log(JSON.stringify({ service: "ai", status: "mounted" }));
+} catch (error) {
+  if (!(error instanceof AiServiceConfigurationError)) throw error;
+  console.warn(JSON.stringify({
+    service: "ai",
+    status: "disabled",
+    missingSettings: error.missingSettings,
+  }));
+  app.use(
+    ["/api/ai", "/api/admin/ai-usage"],
+    (_req, res) => res.status(503).json({
+      success: false,
+      error: "AI_SERVICE_NOT_CONFIGURED",
+    }),
+  );
+}
 
 app.use((_req, res) =>
   res.status(404).json({ success: false, message: "Not found." }),
