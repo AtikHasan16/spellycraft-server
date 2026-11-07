@@ -1,14 +1,16 @@
 {
   "name": "spellycraft-server",
   "version": "1.0.0",
-  "description": "Authenticated text-to-speech service for SpellyCraft",
+  "description": "SpellyCraft backend services for authenticated TTS and AI vocabulary generation",
   "main": "index.js",
   "type": "module",
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch-path=index.js --watch-path=middleware index.js",
+    "start:ai": "node ai-service/index.js",
+    "dev:ai": "node --watch ai-service/index.js",
     "build": "node -e 'console.log(\"Build step ready\")'",
-    "check": "node --check index.js && node --check middleware/requireSupabaseAuth.js",
+    "check": "node --check index.js && node --check middleware/requireSupabaseAuth.js && node --check ai-service/index.js && node --check ai-service/app.js && node --check ai-service/config.js && node --check ai-service/generateDefinition.js && node --check ai-service/persistGeneration.js && node --check ai-service/providers/providerHttp.js && node --check ai-service/providers/openrouter.js && node --check ai-service/providers/mistral.js && node --check ai-service/providers/gemini.js && node --check ai-service/providers/groq.js",
     "test": "node --test",
     "security:scan": "node scripts/scan-secrets.mjs"
   },

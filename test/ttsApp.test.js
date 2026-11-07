@@ -63,6 +63,19 @@ test("requires Supabase authentication and exposes no legacy CRUD routes", async
     });
     assert.equal(ttsResponse.status, 401);
 
+    const aiResponse = await fetch(`${baseUrl}/api/ai/meaning`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vocabularyId: "b3f3268b-f4c4-47b2-98ea-94c9b963b808",
+        languageCode: "hi",
+      }),
+    });
+    assert.ok(
+      [401, 503].includes(aiResponse.status),
+      `Expected the mounted AI route or explicit disabled response, got ${aiResponse.status}`,
+    );
+
     const legacyResponse = await fetch(`${baseUrl}/api/v1/vocabulary`);
     assert.equal(legacyResponse.status, 404);
   } catch (err) {
