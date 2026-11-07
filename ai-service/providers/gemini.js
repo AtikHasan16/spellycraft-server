@@ -1,4 +1,7 @@
-import { ProviderRequestError } from "./providerHttp.js";
+import {
+  ProviderRequestError,
+  providerHttpErrorCode,
+} from "./providerHttp.js";
 
 export async function generateWithGemini({
   apiKey,
@@ -38,13 +41,7 @@ export async function generateWithGemini({
     throw new ProviderRequestError("PROVIDER_INVALID_RESPONSE");
   }
   if (!response.ok) {
-    throw new ProviderRequestError(
-      response.status === 429
-        ? "PROVIDER_RATE_LIMITED"
-        : response.status >= 500
-          ? "PROVIDER_UNAVAILABLE"
-          : "PROVIDER_REQUEST_REJECTED",
-    );
+    throw new ProviderRequestError(providerHttpErrorCode(response.status));
   }
 
   const text = result?.candidates?.[0]?.content?.parts

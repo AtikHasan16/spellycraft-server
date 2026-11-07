@@ -5,7 +5,10 @@ import {
   AiGenerationError,
   createGenerationService,
 } from "../generateDefinition.js";
-import { ProviderRequestError } from "../providers/providerHttp.js";
+import {
+  ProviderRequestError,
+  providerHttpErrorCode,
+} from "../providers/providerHttp.js";
 
 function configFor(overrides = {}) {
   return createAiConfig({
@@ -127,4 +130,13 @@ test("rejects malformed generation output and falls back without exposing provid
       error.code === "ALL_PROVIDERS_FAILED" &&
       error.attempts[0].error_code === "INVALID_MODEL_OUTPUT",
   );
+});
+
+test("classifies rejected provider HTTP responses without retaining response details", () => {
+  assert.equal(providerHttpErrorCode(400), "PROVIDER_HTTP_400");
+  assert.equal(providerHttpErrorCode(401), "PROVIDER_HTTP_401");
+  assert.equal(providerHttpErrorCode(403), "PROVIDER_HTTP_403");
+  assert.equal(providerHttpErrorCode(404), "PROVIDER_HTTP_404");
+  assert.equal(providerHttpErrorCode(429), "PROVIDER_RATE_LIMITED");
+  assert.equal(providerHttpErrorCode(503), "PROVIDER_UNAVAILABLE");
 });

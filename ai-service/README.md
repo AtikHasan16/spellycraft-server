@@ -32,6 +32,18 @@ generation stores an English definition capped at 30 words. Existing
 `GET /api/admin/ai-usage` calls an admin-checked database RPC. It reports
 provider-reported token usage and sanitized error codes only. Prompts, words,
 definitions, user IDs, stack traces, and raw provider errors are not logged.
+Rejected provider HTTP requests are classified by status (for example
+`PROVIDER_HTTP_401` for credentials/access, `PROVIDER_HTTP_404` for a likely
+model or endpoint issue, and `PROVIDER_HTTP_400` for an invalid request).
+Provider response bodies are deliberately not stored.
+
+When diagnosing a rejection, verify that the `*_MODEL` setting belongs to the
+provider selected by the matching `*_API_KEY`, that the account can access the
+model, and that Render has redeployed after environment changes. OpenRouter
+model IDs use the provider's exact catalog ID; Mistral, Gemini, and Groq use
+their own provider-specific model IDs. The admin page shows only sanitized
+status codes, so use the provider dashboard to inspect account access/quota;
+never paste API keys or raw provider responses into client logs.
 
 The built-in rate limiter is process-local. Configure a shared edge limiter if
 you run multiple instances. See the parent server README for Supabase signing

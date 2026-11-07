@@ -6,6 +6,13 @@ export class ProviderRequestError extends Error {
   }
 }
 
+export function providerHttpErrorCode(status) {
+  if (status === 429) return "PROVIDER_RATE_LIMITED";
+  if (status >= 500) return "PROVIDER_UNAVAILABLE";
+  if (status >= 400) return `PROVIDER_HTTP_${status}`;
+  return "PROVIDER_REQUEST_REJECTED";
+}
+
 export async function postProviderJson(url, apiKey, body, timeoutMs, headers = {}) {
   let response;
   try {
@@ -32,12 +39,7 @@ export async function postProviderJson(url, apiKey, body, timeoutMs, headers = {
     throw new ProviderRequestError("PROVIDER_INVALID_RESPONSE");
   }
   if (!response.ok) {
-    const code = response.status === 429
-      ? "PROVIDER_RATE_LIMITED"
-      : response.status >= 500
-        ? "PROVIDER_UNAVAILABLE"
-        : "PROVIDER_REQUEST_REJECTED";
-    throw new ProviderRequestError(code);
+    throw new ProviderRequestError(providerHttpErrorCode(response.status));
   }
   return result;
 }
