@@ -11,7 +11,13 @@ const LANGUAGE_NAMES = Object.freeze({
   ur: "Urdu",
 });
 
-const PROVIDER_NAMES = Object.freeze(["openrouter", "mistral", "gemini", "groq"]);
+const PROVIDER_NAMES = Object.freeze([
+  "nvidia_nim",
+  "openrouter",
+  "mistral",
+  "gemini",
+  "groq",
+]);
 
 function positiveInteger(value, fallback, maximum) {
   const parsed = Number.parseInt(value, 10);
@@ -50,6 +56,10 @@ export function createAiConfig(env = process.env) {
       .filter(Boolean),
     providerOrder: configuredOrder,
     providers: {
+      nvidia_nim: {
+        apiKey: env.NVIDIA_NIM_API_KEY || "",
+        model: env.NVIDIA_NIM_MODEL || "meta/llama-3.3-70b-instruct",
+      },
       openrouter: {
         apiKey: env.OPENROUTER_API_KEY || "",
         model: env.OPENROUTER_MODEL || "google/gemini-3.5-flash-lite",

@@ -8,6 +8,7 @@ import { createGenerationService } from "./generateDefinition.js";
 import { generateWithGemini } from "./providers/gemini.js";
 import { generateWithGroq } from "./providers/groq.js";
 import { generateWithMistral } from "./providers/mistral.js";
+import { generateWithNvidiaNim } from "./providers/nvidiaNim.js";
 import { generateWithOpenRouter } from "./providers/openrouter.js";
 
 dotenv.config();
@@ -48,6 +49,7 @@ export function createAiServiceApp({ env = process.env, clientFactory = createCl
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const generateContent = createGenerationService(config, {
+    nvidia_nim: generateWithNvidiaNim,
     openrouter: generateWithOpenRouter,
     mistral: generateWithMistral,
     gemini: generateWithGemini,

@@ -12,12 +12,39 @@ import {
 
 function configFor(overrides = {}) {
   return createAiConfig({
+    NVIDIA_NIM_API_KEY: "test-nvidia-nim",
     OPENROUTER_API_KEY: "test-openrouter",
     MISTRAL_API_KEY: "test-mistral",
     AI_MAX_DEFINITION_WORDS: "30",
     ...overrides,
   });
 }
+
+test("NVIDIA NIM can be selected as the primary configured provider", async () => {
+  const config = configFor({
+    AI_PROVIDER_ORDER: "nvidia_nim,openrouter",
+  });
+  let openRouterCalled = false;
+  const generate = createGenerationService(config, {
+    nvidia_nim: async ({ apiKey, model }) => {
+      assert.equal(apiKey, "test-nvidia-nim");
+      assert.equal(model, "meta/llama-3.3-70b-instruct");
+      return {
+        text: '{"meaning":"सफल"}',
+        usage: { inputTokens: 10, outputTokens: 3 },
+      };
+    },
+    openrouter: async () => {
+      openRouterCalled = true;
+      throw new Error("NVIDIA NIM should have succeeded first.");
+    },
+  });
+
+  const result = await generate("successful", "meaning", "hi");
+  assert.equal(result.provider, "nvidia_nim");
+  assert.equal(result.meaning, "सफल");
+  assert.equal(openRouterCalled, false);
+});
 
 test("meaning generation falls back and keeps the translation to one word", async () => {
   const config = configFor();
