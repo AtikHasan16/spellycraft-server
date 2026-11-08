@@ -265,3 +265,25 @@ test("definition endpoint enforces the configured daily user limit", async () =>
     assert.equal((await response.json()).error, "AI_DAILY_LIMIT_EXCEEDED");
   });
 });
+
+test("AI usage analytics bypasses conditional caching and returns a fresh response", async () => {
+  const { app } = createTestApp({
+    vocabulary: null,
+    generateContent: async () => null,
+  });
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/admin/ai-usage`, {
+      headers: {
+        Authorization: "Bearer valid-token",
+        "If-None-Match": "*",
+      },
+    });
+
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      data: true,
+    });
+  });
+});
