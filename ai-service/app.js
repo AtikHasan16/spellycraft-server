@@ -308,26 +308,34 @@ export function createAiApp({
     handleGeneration("definition"),
   );
 
-  app.get("/api/admin/ai-usage", requireAuth, async (req, res) => {
-    try {
-      const userSupabase = userSupabaseFactory(config, req.accessToken);
-      const { data, error } = await userSupabase.rpc("get_ai_usage_summary");
-      if (error) {
-        const isForbidden = error.code === "42501";
-        return res.status(isForbidden ? 403 : 503).json({
+  app.get(
+    "/api/admin/ai-usage",
+    (_req, res, next) => {
+      res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+      next();
+    },
+    requireAuth,
+    async (req, res) => {
+      try {
+        const userSupabase = userSupabaseFactory(config, req.accessToken);
+        const { data, error } = await userSupabase.rpc("get_ai_usage_summary");
+        if (error) {
+          const isForbidden = error.code === "42501";
+          return res.status(isForbidden ? 403 : 503).json({
+            success: false,
+            error: isForbidden ? "ADMIN_ACCESS_REQUIRED" : "AI_ANALYTICS_UNAVAILABLE",
+          });
+        }
+        return res.json({ success: true, data });
+      } catch {
+        console.error(JSON.stringify({ code: "AI_ANALYTICS_LOOKUP_FAILED" }));
+        return res.status(503).json({
           success: false,
-          error: isForbidden ? "ADMIN_ACCESS_REQUIRED" : "AI_ANALYTICS_UNAVAILABLE",
+          error: "AI_ANALYTICS_UNAVAILABLE",
         });
       }
-      return res.json({ success: true, data });
-    } catch {
-      console.error(JSON.stringify({ code: "AI_ANALYTICS_LOOKUP_FAILED" }));
-      return res.status(503).json({
-        success: false,
-        error: "AI_ANALYTICS_UNAVAILABLE",
-      });
-    }
-  });
+    },
+  );
 
   app.use((error, _req, res, _next) => {
     if (error?.type === "entity.too.large" || error instanceof SyntaxError) {
