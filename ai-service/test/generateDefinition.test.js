@@ -28,7 +28,7 @@ test("NVIDIA NIM can be selected as the primary configured provider", async () =
   const generate = createGenerationService(config, {
     nvidia_nim: async ({ apiKey, model }) => {
       assert.equal(apiKey, "test-nvidia-nim");
-      assert.equal(model, "meta/llama-3.3-70b-instruct");
+      assert.equal(model, "nvidia/nemotron-3-ultra-550b-a55b");
       return {
         text: '{"meaning":"सफल"}',
         usage: { inputTokens: 10, outputTokens: 3 },
@@ -44,6 +44,24 @@ test("NVIDIA NIM can be selected as the primary configured provider", async () =
   assert.equal(result.provider, "nvidia_nim");
   assert.equal(result.meaning, "सफल");
   assert.equal(openRouterCalled, false);
+});
+
+test("NVIDIA NIM gets a bounded completion budget and timeout", async () => {
+  const config = configFor({ AI_PROVIDER_ORDER: "nvidia_nim" });
+  let received;
+  const generate = createGenerationService(config, {
+    nvidia_nim: async (request) => {
+      received = request;
+      return {
+        text: '{"definition":"A concise explanation of a word."}',
+        usage: {},
+      };
+    },
+  });
+
+  await generate("word", "definition", "en");
+  assert.equal(received.maxOutputTokens, 8192);
+  assert.equal(received.timeoutMs, 30000);
 });
 
 test("meaning generation falls back and keeps the translation to one word", async () => {

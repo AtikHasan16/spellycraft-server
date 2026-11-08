@@ -58,7 +58,7 @@ export function createAiConfig(env = process.env) {
     providers: {
       nvidia_nim: {
         apiKey: env.NVIDIA_NIM_API_KEY || "",
-        model: env.NVIDIA_NIM_MODEL || "meta/llama-3.3-70b-instruct",
+        model: env.NVIDIA_NIM_MODEL || "nvidia/nemotron-3-ultra-550b-a55b",
       },
       openrouter: {
         apiKey: env.OPENROUTER_API_KEY || "",
@@ -84,6 +84,11 @@ export function createAiConfig(env = process.env) {
       env.AI_DEFINITION_PROMPT_TEMPLATE ||
       'Write a concise, accurate English definition for the vocabulary word "{word}" in no more than {definitionMaxWords} words. Return only a JSON object with one string field "definition". Do not add markdown.',
     maxMeaningTokens: positiveInteger(env.AI_MEANING_MAX_OUTPUT_TOKENS, 32, 128),
+    nvidiaNimMaxOutputTokens: positiveInteger(
+      env.NVIDIA_NIM_MAX_OUTPUT_TOKENS,
+      8192,
+      8192,
+    ),
     maxDefinitionTokens: positiveInteger(
       env.AI_DEFINITION_MAX_OUTPUT_TOKENS,
       180,
@@ -92,6 +97,11 @@ export function createAiConfig(env = process.env) {
     maxMeaningWords: 1,
     maxDefinitionWords: positiveInteger(env.AI_MAX_DEFINITION_WORDS, 30, 30),
     timeoutMs: positiveInteger(env.AI_REQUEST_TIMEOUT_MS, 12000, 30000),
+    nvidiaNimTimeoutMs: positiveInteger(
+      env.NVIDIA_NIM_TIMEOUT_MS,
+      30000,
+      60000,
+    ),
     temperature: boundedNumber(env.AI_TEMPERATURE, 0.2, 0, 2),
     userRequestsPerMinute: positiveInteger(
       env.AI_USER_REQUESTS_PER_MINUTE,
