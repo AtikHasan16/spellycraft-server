@@ -16,6 +16,9 @@ export async function generateWithNvidiaNim({
       messages: [{ role: "user", content: prompt }],
       max_tokens: maxOutputTokens,
       temperature,
+      top_p: 0.95,
+      stream: false,
+      chat_template_kwargs: { enable_thinking: false },
     },
     timeoutMs,
   );

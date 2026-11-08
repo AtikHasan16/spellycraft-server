@@ -20,7 +20,7 @@ never accepts vocabulary text from the browser.
 | `providers/mistral.js` | Mistral API request |
 | `providers/gemini.js` | Gemini API request |
 | `providers/groq.js` | Groq API request |
-| `providers/nvidiaNim.js` | NVIDIA NIM API request |
+| `providers/nvidiaNim.js` | NVIDIA NIM OpenAI-compatible chat completion request |
 | `providers/providerHttp.js` | Shared provider HTTP and chat-response helpers |
 
 Both generation endpoints are authenticated and limited by IP and Supabase
@@ -49,6 +49,13 @@ environment. Apply `20261108_add_nvidia_nim_ai_provider.sql` in Supabase after
 the initial AI migration so analytics can store NIM usage. The admin page shows only sanitized
 status codes, so use the provider dashboard to inspect account access/quota;
 never paste API keys or raw provider responses into client logs.
+
+The default NIM model is `nvidia/nemotron-3-ultra-550b-a55b`. Requests set
+`chat_template_kwargs.enable_thinking` to false for these short translation
+and definition tasks. NIM uses a separate bounded
+`NVIDIA_NIM_MAX_OUTPUT_TOKENS` (default 8192) and `NVIDIA_NIM_TIMEOUT_MS`
+(default 30000). Final persisted content is still strictly parsed and capped
+by the AI service.
 
 The built-in rate limiter is process-local. Configure a shared edge limiter if
 you run multiple instances. See the parent server README for Supabase signing

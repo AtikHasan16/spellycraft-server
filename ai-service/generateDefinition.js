@@ -90,13 +90,16 @@ export function createGenerationService(config, providerClients) {
     }
 
     const prompt = makePrompt(config, word, generationType, languageCode);
-    const maxOutputTokens = generationType === "meaning"
+    const requestedOutputTokens = generationType === "meaning"
       ? config.maxMeaningTokens
       : config.maxDefinitionTokens;
     const attempts = [];
 
     for (const provider of availableProviders) {
       const { apiKey, model } = config.providers[provider];
+      const maxOutputTokens = provider === "nvidia_nim"
+        ? config.nvidiaNimMaxOutputTokens
+        : requestedOutputTokens;
       let response;
       try {
         response = await providerClients[provider]({
@@ -105,7 +108,9 @@ export function createGenerationService(config, providerClients) {
           prompt,
           maxOutputTokens,
           temperature: config.temperature,
-          timeoutMs: config.timeoutMs,
+          timeoutMs: provider === "nvidia_nim"
+            ? config.nvidiaNimTimeoutMs
+            : config.timeoutMs,
         });
       } catch (error) {
         const code = error instanceof ProviderRequestError
