@@ -28,7 +28,7 @@ test("chat falls back from the primary provider to NVIDIA NIM", async () => {
   assert.equal(result.provider, "nvidia_nim");
   assert.equal(nimRequest.apiKey, "test-nvidia-key");
   assert.equal(nimRequest.model, config.providers.nvidia_nim.model);
-  assert.match(nimRequest.systemPrompt, /Only assist with English vocabulary/);
+  assert.match(nimRequest.systemPrompt, /SpellyCraft English Assistant/);
 });
 
 test("chat retries NVIDIA with its backup key before the next provider", async () => {
