@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { createAiApp } from "./app.js";
+import { createChatAssistant } from "./chatAssistant.js";
 import { createAiConfig } from "./config.js";
 import { createGenerationService } from "./generateDefinition.js";
 import { generateWithGemini } from "./providers/gemini.js";
@@ -55,7 +56,14 @@ export function createAiServiceApp({ env = process.env, clientFactory = createCl
     gemini: generateWithGemini,
     groq: generateWithGroq,
   });
-  return createAiApp({ config, supabase, generateContent });
+  const answerHelpRequest = createChatAssistant(config, {
+    nvidia_nim: generateWithNvidiaNim,
+    openrouter: generateWithOpenRouter,
+    mistral: generateWithMistral,
+    gemini: generateWithGemini,
+    groq: generateWithGroq,
+  });
+  return createAiApp({ config, supabase, generateContent, answerHelpRequest });
 }
 
 const currentFile = fileURLToPath(import.meta.url);

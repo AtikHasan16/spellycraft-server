@@ -180,7 +180,7 @@ const ttsUserLimiter = rateLimit({
 });
 
 app.use("/api/tts", ttsIpLimiter);
-app.use("/api/ai", express.json({ limit: "2kb", strict: true }));
+app.use("/api/ai", express.json({ limit: "8kb", strict: true }));
 app.use(express.json({ limit: "4kb" }));
 
 // Basic liveness check

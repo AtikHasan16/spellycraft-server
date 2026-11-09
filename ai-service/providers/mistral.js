@@ -4,6 +4,7 @@ export async function generateWithMistral({
   apiKey,
   model,
   prompt,
+  systemPrompt,
   maxOutputTokens,
   temperature,
   timeoutMs,
@@ -13,7 +14,10 @@ export async function generateWithMistral({
     apiKey,
     {
       model,
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+        { role: "user", content: prompt },
+      ],
       max_tokens: maxOutputTokens,
       temperature,
     },
