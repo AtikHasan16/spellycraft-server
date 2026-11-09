@@ -12,7 +12,7 @@ import {
 
 function configFor(overrides = {}) {
   return createAiConfig({
-    NVIDIA_NIM_API_KEY: "test-nvidia-nim",
+    NVIDIA_NIM_API_KEY_PRIMARY: "test-nvidia-nim",
     OPENROUTER_API_KEY: "test-openrouter",
     MISTRAL_API_KEY: "test-mistral",
     AI_MAX_DEFINITION_WORDS: "30",

@@ -6,8 +6,8 @@ import { ProviderRequestError } from "../providers/providerHttp.js";
 
 test("chat falls back from the primary provider to NVIDIA NIM", async () => {
   const config = createAiConfig({
-    GEMINI_API_KEY: "test-google-key",
-    NVIDIA_NIM_API_KEY: "test-nvidia-key",
+    GEMINI_API_KEY_PRIMARY: "test-google-key",
+    NVIDIA_NIM_API_KEY_PRIMARY: "test-nvidia-key",
     AI_PROVIDER_ORDER: "gemini,nvidia_nim",
   });
   let nimRequest;
@@ -82,7 +82,7 @@ test("chat rejects out-of-scope requests before calling a provider", async () =>
 
 test("chat accepts a short follow-up only when prior user context is in scope", async () => {
   const config = createAiConfig({
-    GEMINI_API_KEY: "test-google-key",
+    GEMINI_API_KEY_PRIMARY: "test-google-key",
     AI_PROVIDER_ORDER: "gemini",
   });
   const answer = createChatAssistant(config, {

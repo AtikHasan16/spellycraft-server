@@ -9,7 +9,7 @@ const validEnvironment = {
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_ANON_KEY: "public-anon-key",
   AI_BACKEND_SIGNING_SECRET: "a".repeat(64),
-  NVIDIA_NIM_API_KEY: "test-provider-key",
+  NVIDIA_NIM_API_KEY_PRIMARY: "test-provider-key",
 };
 
 async function withServer(app, run) {
