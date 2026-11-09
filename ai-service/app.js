@@ -62,7 +62,7 @@ function createAiUserLimiter(config) {
       res.status(429).json({
         success: false,
         error: "AI_RATE_LIMIT_EXCEEDED",
-        message: "Please wait before requesting another definition.",
+        message: "Please wait before making another AI request.",
       }),
   });
 }
@@ -78,7 +78,7 @@ function createAiDailyLimiter(config) {
       res.status(429).json({
         success: false,
         error: "AI_DAILY_LIMIT_EXCEEDED",
-        message: "Your daily definition request limit has been reached.",
+        message: "Your daily AI request limit has been reached.",
       }),
   });
 }
@@ -101,6 +101,7 @@ export function createAiApp({
   config,
   supabase,
   generateContent,
+  answerHelpRequest,
   userSupabaseFactory = createUserSupabase,
 }) {
   const app = express();
@@ -125,7 +126,7 @@ export function createAiApp({
       credentials: false,
     }),
   );
-  app.use(express.json({ limit: "2kb", strict: true }));
+  app.use(express.json({ limit: "8kb", strict: true }));
   app.get("/health", (_req, res) =>
     res.json({ success: true, service: "ai", status: "healthy" }),
   );
@@ -133,7 +134,10 @@ export function createAiApp({
   const requireAuth = createAuthMiddleware(supabase);
   const userLimiter = createAiUserLimiter(config);
   const dailyLimiter = createAiDailyLimiter(config);
+  const chatUserLimiter = createAiUserLimiter(config);
+  const chatDailyLimiter = createAiDailyLimiter(config);
   const ipLimiter = createAiIpLimiter(config);
+  const chatIpLimiter = createAiIpLimiter(config);
 
   const meaningColumns = {
     zh: "chinese_meaning",
@@ -306,6 +310,58 @@ export function createAiApp({
     userLimiter,
     dailyLimiter,
     handleGeneration("definition"),
+  );
+
+  app.post(
+    "/api/ai/chat",
+    chatIpLimiter,
+    requireAuth,
+    chatUserLimiter,
+    chatDailyLimiter,
+    async (req, res) => {
+      if (typeof answerHelpRequest !== "function") {
+        return res.status(503).json({
+          success: false,
+          error: "AI_CHAT_NOT_CONFIGURED",
+        });
+      }
+
+      try {
+        const result = await answerHelpRequest(req.body?.messages);
+        return res.json({
+          success: true,
+          answer: result.answer,
+        });
+      } catch (error) {
+        if (error?.code === "INVALID_CHAT_REQUEST") {
+          return res.status(400).json({
+            success: false,
+            error: "INVALID_CHAT_REQUEST",
+          });
+        }
+        if (error?.code === "CHAT_TOPIC_NOT_SUPPORTED") {
+          return res.status(422).json({
+            success: false,
+            error: "CHAT_TOPIC_NOT_SUPPORTED",
+            message: "This assistant only helps with vocabulary, grammar, and the SpellyCraft platform.",
+          });
+        }
+        const requestId = randomUUID();
+        console.error(JSON.stringify({
+          requestId,
+          code: error?.code === "NO_PROVIDER_CONFIGURED"
+            ? "AI_CHAT_PROVIDER_NOT_CONFIGURED"
+            : "AI_CHAT_GENERATION_FAILED",
+        }));
+        return res.status(502).json({
+          success: false,
+          error: error?.code === "NO_PROVIDER_CONFIGURED"
+            ? "AI_CHAT_PROVIDER_NOT_CONFIGURED"
+            : "AI_CHAT_GENERATION_FAILED",
+          requestId,
+        });
+      }
+    },
   );
 
   app.get(

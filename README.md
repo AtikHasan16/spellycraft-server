@@ -26,6 +26,9 @@ The AI routes are:
 - `POST /api/ai/meaning` — requires a Supabase bearer token; accepts a
   vocabulary UUID and preferred language. It generates only the one-word
   translation for that language and writes only its meaning column.
+- `POST /api/ai/chat` — requires a Supabase bearer token; responds to validated
+  vocabulary, grammar, and platform-help messages. Chat does not read or write
+  vocabulary records.
 - `GET /api/admin/ai-usage` — returns aggregated provider token usage and
   sanitized provider error codes; the database RPC enforces administrator
   access.
@@ -51,6 +54,25 @@ Render web service's Environment settings and redeploy. Keep
 `https://www.api.spellycraft.com`, with no `/api` suffix). Set
 `AI_CORS_ORIGINS` and `CORS_ORIGINS` to the exact frontend origins. After
 configuring the frontend variable, rebuild and redeploy the frontend.
+
+For Google AI Studio and NVIDIA NIM, set `AI_PROVIDER_ORDER` to
+`nvidia_nim,gemini,openrouter,mistral,groq` (or your chosen order). Configure
+`NVIDIA_NIM_API_KEY_PRIMARY`, `NVIDIA_NIM_API_KEY_BACKUP`, and
+`NVIDIA_NIM_MODEL`. On a NVIDIA request failure or timeout, the service retries
+the same model with the backup key before moving to the next provider. Existing
+deployments may continue using the legacy `NVIDIA_NIM_API_KEY` as the primary
+key. Configure `GEMINI_API_KEY` and `GEMINI_MODEL` if Gemini is to be used as a
+fallback. Keep provider keys server-side; never use `VITE_` variables for
+provider credentials. The model IDs are provider-specific and can differ even
+when providers serve similar model families. The assistant credits both
+providers in its UI; free-tier availability, quotas, and terms are controlled
+by the providers and may change.
+
+The AI request defaults are 30 requests per minute and 300 per rolling 24 hours for
+vocabulary/definition generation and the same separate limits for chat. To
+make these exact values effective if the hosting environment already defines
+older limits, set `AI_USER_REQUESTS_PER_MINUTE=30` and
+`AI_USER_DAILY_REQUESTS=300`, then redeploy.
 
 Provider adapters are intentionally one file per provider under
 `ai-service/providers/`; see [`ai-service/README.md`](./ai-service/README.md)

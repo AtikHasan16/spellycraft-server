@@ -12,7 +12,7 @@ import {
 
 function configFor(overrides = {}) {
   return createAiConfig({
-    NVIDIA_NIM_API_KEY: "test-nvidia-nim",
+    NVIDIA_NIM_API_KEY_PRIMARY: "test-nvidia-nim",
     OPENROUTER_API_KEY: "test-openrouter",
     MISTRAL_API_KEY: "test-mistral",
     AI_MAX_DEFINITION_WORDS: "30",
@@ -44,6 +44,47 @@ test("NVIDIA NIM can be selected as the primary configured provider", async () =
   assert.equal(result.provider, "nvidia_nim");
   assert.equal(result.meaning, "सफल");
   assert.equal(openRouterCalled, false);
+});
+
+test("NVIDIA primary key falls back to backup key using the same model", async () => {
+  const config = configFor({
+    AI_PROVIDER_ORDER: "nvidia_nim,openrouter",
+    NVIDIA_NIM_API_KEY_PRIMARY: "primary-key",
+    NVIDIA_NIM_API_KEY_BACKUP: "backup-key",
+  });
+  const receivedKeys = [];
+  const generate = createGenerationService(config, {
+    nvidia_nim: async ({ apiKey, model }) => {
+      receivedKeys.push(apiKey);
+      assert.equal(model, "nvidia/nemotron-3-ultra-550b-a55b");
+      if (apiKey === "primary-key") {
+        throw new ProviderRequestError("PROVIDER_TIMEOUT");
+      }
+      return { text: '{"meaning":"सफल"}', usage: {} };
+    },
+  });
+
+  const result = await generate("successful", "meaning", "hi");
+  assert.deepEqual(receivedKeys, ["primary-key", "backup-key"]);
+  assert.equal(result.meaning, "सफल");
+  assert.deepEqual(
+    result.attempts.map(({ provider, status, error_code }) => ({
+      provider,
+      status,
+      error_code,
+    })),
+    [
+      { provider: "nvidia_nim", status: "error", error_code: "PROVIDER_TIMEOUT" },
+      { provider: "nvidia_nim", status: "success", error_code: null },
+    ],
+  );
+});
+
+test("AI request defaults are 30 per minute and 300 per day", () => {
+  const config = createAiConfig({});
+  assert.equal(config.userRequestsPerMinute, 30);
+  assert.equal(config.userRequestsPerDay, 300);
+  assert.deepEqual(config.providerOrder.slice(0, 2), ["gemini", "nvidia_nim"]);
 });
 
 test("NVIDIA NIM gets a bounded completion budget and timeout", async () => {

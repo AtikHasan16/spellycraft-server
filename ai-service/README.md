@@ -13,7 +13,8 @@ never accepts vocabulary text from the browser.
 |---|---|
 | `index.js` | Build the configured AI app; start a standalone listener only when run directly |
 | `config.js` | Provider order, model IDs, prompt and request limits |
-| `app.js` | Authenticated routes, validation, CORS, and rate limiting |
+| `app.js` | Authenticated vocabulary, definition, and help-chat routes, validation, CORS, and rate limiting |
+| `chatAssistant.js` | Server-side help scope validation, prompt constraints, and provider fallback for chat |
 | `generateDefinition.js` | Meaning/definition provider fallback, JSON validation, output word limits, usage normalization |
 | `persistGeneration.js` | Sign server results and call the narrow database RPC |
 | `providers/openrouter.js` | OpenRouter API request |
@@ -23,12 +24,21 @@ never accepts vocabulary text from the browser.
 | `providers/nvidiaNim.js` | NVIDIA NIM OpenAI-compatible chat completion request |
 | `providers/providerHttp.js` | Shared provider HTTP and chat-response helpers |
 
-Both generation endpoints are authenticated and limited by IP and Supabase
-user; they also share a configurable per-user daily cap. Only one provider is
-used successfully; configured fallbacks are tried in order. Meaning generation
-stores a one-word translation in the selected language column. Definition
-generation stores an English definition capped at 30 words. Existing
-`bangla_meaning` is never changed.
+All AI endpoints require Supabase authentication. Meaning and definition
+generation retain their UUID-only input contract and persist to their
+respective vocabulary fields; chat accepts a short, validated conversation and
+never writes vocabulary or progress records. Chat is restricted server-side to
+vocabulary, grammar, and platform guidance. Configured providers are tried in
+`AI_PROVIDER_ORDER`; the default begins with Gemini and then NVIDIA NIM.
+Provider model identifiers are provider-specific and must be available to the
+matching key. A model identifier that works at one provider is not guaranteed
+to exist at the other.
+
+Meaning and definition requests share the configured per-user limits; chat has
+separate per-user limits. Defaults are 30 requests per minute and 300 per day
+for each group (the daily window is a rolling 24 hours). These process-local limits reset on restart and are not shared
+between service instances; add a shared edge limiter for multi-instance
+deployments.
 
 `GET /api/admin/ai-usage` calls an admin-checked database RPC. It reports
 provider-reported token usage and sanitized error codes only. Prompts, words,
@@ -44,8 +54,12 @@ model, and that Render has redeployed after environment changes. OpenRouter
 model IDs use the provider's exact catalog ID; Mistral, Gemini, and Groq use
 their own provider-specific model IDs. NVIDIA NIM uses the OpenAI-compatible
 `https://integrate.api.nvidia.com/v1/chat/completions` endpoint; configure
-`NVIDIA_NIM_API_KEY` and an available `NVIDIA_NIM_MODEL` in the server
-environment. Apply `20261108_add_nvidia_nim_ai_provider.sql` in Supabase after
+`NVIDIA_NIM_API_KEY_PRIMARY`, optional `NVIDIA_NIM_API_KEY_BACKUP`, and an
+available `NVIDIA_NIM_MODEL` in the server environment. If the primary key
+fails or times out, the same provider/model is retried using the backup key
+before the service advances to the next provider. The legacy
+`NVIDIA_NIM_API_KEY` remains supported when no primary key is set. Apply
+`20261108_add_nvidia_nim_ai_provider.sql` in Supabase after
 the initial AI migration so analytics can store NIM usage. The admin page shows only sanitized
 status codes, so use the provider dashboard to inspect account access/quota;
 never paste API keys or raw provider responses into client logs.

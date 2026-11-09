@@ -10,6 +10,7 @@ const VOCABULARY_ID = "b3f3268b-f4c4-47b2-98ea-94c9b963b808";
 function createTestApp({
   vocabulary,
   generateContent,
+  answerHelpRequest,
   rpcResult = true,
   dailyLimit = 30,
 }) {
@@ -48,6 +49,7 @@ function createTestApp({
       config,
       supabase,
       generateContent,
+      answerHelpRequest,
       userSupabaseFactory,
     }),
     rpcCalls,
@@ -77,6 +79,102 @@ test("meaning endpoint requires a valid Supabase bearer token", async () => {
     });
     assert.equal(response.status, 401);
     assert.equal((await response.json()).error, "AUTHENTICATION_REQUIRED");
+  });
+});
+
+test("chat endpoint requires authentication and responds to supported help questions", async () => {
+  let receivedMessages;
+  const { app } = createTestApp({
+    vocabulary: null,
+    generateContent: async () => null,
+    answerHelpRequest: async (messages) => {
+      receivedMessages = messages;
+      return { answer: "A verb describes an action or state." };
+    },
+  });
+  await withServer(app, async (baseUrl) => {
+    const unauthorized = await fetch(`${baseUrl}/api/ai/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "Explain verbs in grammar." }],
+      }),
+    });
+    assert.equal(unauthorized.status, 401);
+
+    const response = await fetch(`${baseUrl}/api/ai/chat`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "Explain verbs in grammar." }],
+      }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      success: true,
+      answer: "A verb describes an action or state.",
+    });
+    assert.equal(receivedMessages[0].role, "user");
+  });
+});
+
+test("chat endpoint returns a scope refusal for unsupported requests", async () => {
+  const { app } = createTestApp({
+    vocabulary: null,
+    generateContent: async () => null,
+    answerHelpRequest: async () => {
+      const error = new Error("unsupported");
+      error.code = "CHAT_TOPIC_NOT_SUPPORTED";
+      throw error;
+    },
+  });
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/ai/chat`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "Write me a travel itinerary." }],
+      }),
+    });
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).error, "CHAT_TOPIC_NOT_SUPPORTED");
+  });
+});
+
+test("chat has its own daily request quota", async () => {
+  let generationCount = 0;
+  const { app } = createTestApp({
+    vocabulary: null,
+    generateContent: async () => null,
+    dailyLimit: 1,
+    answerHelpRequest: async () => {
+      generationCount += 1;
+      return { answer: "A noun names a person, place, thing, or idea." };
+    },
+  });
+  await withServer(app, async (baseUrl) => {
+    const request = () => fetch(`${baseUrl}/api/ai/chat`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer valid-token",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: "What is a noun in grammar?" }],
+      }),
+    });
+
+    assert.equal((await request()).status, 200);
+    const limited = await request();
+    assert.equal(limited.status, 429);
+    assert.equal((await limited.json()).error, "AI_DAILY_LIMIT_EXCEEDED");
+    assert.equal(generationCount, 1);
   });
 });
 

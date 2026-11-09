@@ -10,7 +10,7 @@
     "start:ai": "node ai-service/index.js",
     "dev:ai": "node --watch ai-service/index.js",
     "build": "node -e 'console.log(\"Build step ready\")'",
-    "check": "node --check index.js && node --check middleware/requireSupabaseAuth.js && node --check ai-service/index.js && node --check ai-service/app.js && node --check ai-service/config.js && node --check ai-service/generateDefinition.js && node --check ai-service/persistGeneration.js && node --check ai-service/providers/providerHttp.js && node --check ai-service/providers/nvidiaNim.js && node --check ai-service/providers/openrouter.js && node --check ai-service/providers/mistral.js && node --check ai-service/providers/gemini.js && node --check ai-service/providers/groq.js",
+    "check": "node --check index.js && node --check middleware/requireSupabaseAuth.js && node --check ai-service/index.js && node --check ai-service/app.js && node --check ai-service/config.js && node --check ai-service/chatAssistant.js && node --check ai-service/generateDefinition.js && node --check ai-service/persistGeneration.js && node --check ai-service/providers/providerHttp.js && node --check ai-service/providers/nvidiaNim.js && node --check ai-service/providers/openrouter.js && node --check ai-service/providers/mistral.js && node --check ai-service/providers/gemini.js && node --check ai-service/providers/groq.js",
     "test": "node --test",
     "security:scan": "node scripts/scan-secrets.mjs"
   },

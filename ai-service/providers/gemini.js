@@ -7,6 +7,7 @@ export async function generateWithGemini({
   apiKey,
   model,
   prompt,
+  systemPrompt,
   maxOutputTokens,
   temperature,
   timeoutMs,
@@ -22,6 +23,7 @@ export async function generateWithGemini({
           "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
+          ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { maxOutputTokens, temperature },
         }),

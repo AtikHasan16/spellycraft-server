@@ -96,64 +96,68 @@ export function createGenerationService(config, providerClients) {
     const attempts = [];
 
     for (const provider of availableProviders) {
-      const { apiKey, model } = config.providers[provider];
-      const maxOutputTokens = provider === "nvidia_nim"
-        ? config.nvidiaNimMaxOutputTokens
-        : requestedOutputTokens;
-      let response;
-      try {
-        response = await providerClients[provider]({
-          apiKey,
-          model,
-          prompt,
-          maxOutputTokens,
-          temperature: config.temperature,
-          timeoutMs: provider === "nvidia_nim"
-            ? config.nvidiaNimTimeoutMs
-            : config.timeoutMs,
-        });
-      } catch (error) {
-        const code = error instanceof ProviderRequestError
-          ? error.code
-          : "PROVIDER_UNAVAILABLE";
-        attempts.push({
-          provider,
-          model,
-          input_tokens: null,
-          output_tokens: null,
-          total_tokens: null,
-          status: "error",
-          error_code: code,
-        });
-        continue;
-      }
+      const { apiKey, apiKeys, model } = config.providers[provider];
+      const providerKeys = apiKeys?.length ? apiKeys : [apiKey];
+      for (const apiKey of providerKeys) {
+        if (!apiKey) continue;
+        const maxOutputTokens = provider === "nvidia_nim"
+          ? config.nvidiaNimMaxOutputTokens
+          : requestedOutputTokens;
+        let response;
+        try {
+          response = await providerClients[provider]({
+            apiKey,
+            model,
+            prompt,
+            maxOutputTokens,
+            temperature: config.temperature,
+            timeoutMs: provider === "nvidia_nim"
+              ? config.nvidiaNimTimeoutMs
+              : config.timeoutMs,
+          });
+        } catch (error) {
+          const code = error instanceof ProviderRequestError
+            ? error.code
+            : "PROVIDER_UNAVAILABLE";
+          attempts.push({
+            provider,
+            model,
+            input_tokens: null,
+            output_tokens: null,
+            total_tokens: null,
+            status: "error",
+            error_code: code,
+          });
+          continue;
+        }
 
-      const usage = normalizeUsage(response.usage);
-      try {
-        const generated = parseGeneratedText(response.text, config, generationType);
-        attempts.push({
-          provider,
-          model,
-          input_tokens: usage.inputTokens,
-          output_tokens: usage.outputTokens,
-          total_tokens: usage.totalTokens,
-          status: "success",
-          error_code: null,
-        });
-        return { ...generated, provider, model, usage, attempts };
-      } catch (error) {
-        const code = error instanceof ProviderRequestError
-          ? error.code
-          : "INVALID_MODEL_OUTPUT";
-        attempts.push({
-          provider,
-          model,
-          input_tokens: usage.inputTokens,
-          output_tokens: usage.outputTokens,
-          total_tokens: usage.totalTokens,
-          status: "error",
-          error_code: code,
-        });
+        const usage = normalizeUsage(response.usage);
+        try {
+          const generated = parseGeneratedText(response.text, config, generationType);
+          attempts.push({
+            provider,
+            model,
+            input_tokens: usage.inputTokens,
+            output_tokens: usage.outputTokens,
+            total_tokens: usage.totalTokens,
+            status: "success",
+            error_code: null,
+          });
+          return { ...generated, provider, model, usage, attempts };
+        } catch (error) {
+          const code = error instanceof ProviderRequestError
+            ? error.code
+            : "INVALID_MODEL_OUTPUT";
+          attempts.push({
+            provider,
+            model,
+            input_tokens: usage.inputTokens,
+            output_tokens: usage.outputTokens,
+            total_tokens: usage.totalTokens,
+            status: "error",
+            error_code: code,
+          });
+        }
       }
     }
 
