@@ -11,10 +11,7 @@ import { rateLimit } from "express-rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import { EdgeTTS } from "node-edge-tts";
 import { createRequireSupabaseAuth } from "./middleware/requireSupabaseAuth.js";
-import {
-  AiServiceConfigurationError,
-  createAiServiceApp,
-} from "./ai-service/index.js";
+import { AiServiceConfigurationError, createAiServiceApp } from "./ai-service/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,16 +30,14 @@ for (const envPath of envCandidates) {
   }
 }
 
-const port = Number(process.env.PORT) || 5000;
+const port = Number(process.env.PORT);
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const supabaseAnonKey =
   process.env.SUPABASE_ANON_KEY ||
   process.env.SUPABASE_KEY ||
   process.env.VITE_SUPABASE_ANON_KEY;
 const configuredOrigins =
-  process.env.CORS_ORIGINS ||
-  process.env.FRONTEND_URL ||
-  process.env.VITE_FRONTEND_URL;
+  process.env.CORS_ORIGINS || process.env.FRONTEND_URL || process.env.VITE_FRONTEND_URL;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error("SUPABASE_URL and SUPABASE_ANON_KEY must be configured.");
@@ -89,10 +84,7 @@ app.use((_req, res, next) => {
 
 // Request Timeout Protection (Phase 3.3 Reliability - 10s max)
 app.use((req, res, next) => {
-  if (
-    req.path.startsWith("/api/ai/") ||
-    req.path === "/api/admin/ai-usage"
-  ) {
+  if (req.path.startsWith("/api/ai/") || req.path === "/api/admin/ai-usage") {
     return next();
   }
   res.setTimeout(10000, () => {
@@ -215,8 +207,7 @@ app.get("/ready", async (_req, res) => {
 
 // Server-side validation schema for TTS requests (Phase 3.2 Security Hardening)
 function validateTtsInput(req, res, next) {
-  const rawText =
-    typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  const rawText = typeof req.body?.text === "string" ? req.body.text.trim() : "";
   const voice = req.body?.voice || "en-US-ChristopherNeural";
 
   if (!rawText) {
@@ -294,7 +285,9 @@ async function synthesizeAudioBuffer(text, voice = "en-US-ChristopherNeural") {
       response.on("data", (chunk) => chunks.push(chunk));
       response.on("end", () => resolve(Buffer.concat(chunks)));
     });
-    upstreamReq.setTimeout(6000, () => upstreamReq.destroy(new Error("Fallback timeout")));
+    upstreamReq.setTimeout(6000, () =>
+      upstreamReq.destroy(new Error("Fallback timeout")),
+    );
     upstreamReq.on("error", reject);
   });
 
@@ -355,7 +348,9 @@ async function handleAudioCache(req, res) {
   const rawWord = typeof req.body?.word === "string" ? req.body.word.trim() : "";
   const rawVocabId = typeof req.body?.vocabId === "string" ? req.body.vocabId.trim() : "";
   const requestedVoice = req.body?.voice || "en-US-ChristopherNeural";
-  const voice = supportedVoices.has(requestedVoice) ? requestedVoice : "en-US-ChristopherNeural";
+  const voice = supportedVoices.has(requestedVoice)
+    ? requestedVoice
+    : "en-US-ChristopherNeural";
 
   const isUuid = (val) =>
     typeof val === "string" &&
@@ -515,11 +510,7 @@ async function handleAudioCache(req, res) {
   }
 
   // Fallback direct stream if storage upload was unreachable
-  res
-    .status(200)
-    .type("audio/mpeg")
-    .set("Cache-Control", "no-store")
-    .send(audioBuffer);
+  res.status(200).type("audio/mpeg").set("Cache-Control", "no-store").send(audioBuffer);
 }
 
 // Caching Audio Lifecycle Endpoints
@@ -532,46 +523,35 @@ app.post(
   },
 );
 
-app.get(
-  "/api/audio/:wordId",
-  requireSupabaseAuth,
-  ttsUserLimiter,
-  (req, res, next) => {
-    handleAudioCache(req, res).catch(next);
-  },
-);
+app.get("/api/audio/:wordId", requireSupabaseAuth, ttsUserLimiter, (req, res, next) => {
+  handleAudioCache(req, res).catch(next);
+});
 
-app.post(
-  "/api/audio/:wordId",
-  requireSupabaseAuth,
-  ttsUserLimiter,
-  (req, res, next) => {
-    handleAudioCache(req, res).catch(next);
-  },
-);
+app.post("/api/audio/:wordId", requireSupabaseAuth, ttsUserLimiter, (req, res, next) => {
+  handleAudioCache(req, res).catch(next);
+});
 
 try {
   app.use(createAiServiceApp());
   console.log(JSON.stringify({ service: "ai", status: "mounted" }));
 } catch (error) {
   if (!(error instanceof AiServiceConfigurationError)) throw error;
-  console.warn(JSON.stringify({
-    service: "ai",
-    status: "disabled",
-    missingSettings: error.missingSettings,
-  }));
-  app.use(
-    ["/api/ai", "/api/admin/ai-usage"],
-    (_req, res) => res.status(503).json({
+  console.warn(
+    JSON.stringify({
+      service: "ai",
+      status: "disabled",
+      missingSettings: error.missingSettings,
+    }),
+  );
+  app.use(["/api/ai", "/api/admin/ai-usage"], (_req, res) =>
+    res.status(503).json({
       success: false,
       error: "AI_SERVICE_NOT_CONFIGURED",
     }),
   );
 }
 
-app.use((_req, res) =>
-  res.status(404).json({ success: false, message: "Not found." }),
-);
+app.use((_req, res) => res.status(404).json({ success: false, message: "Not found." }));
 
 app.use((error, _req, res, next) => {
   if (res.headersSent) return next(error);
