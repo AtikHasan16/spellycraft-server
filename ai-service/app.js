@@ -343,7 +343,8 @@ export function createAiApp({
           return res.status(422).json({
             success: false,
             error: "CHAT_TOPIC_NOT_SUPPORTED",
-            message: "This assistant only helps with vocabulary, grammar, and the SpellyCraft platform.",
+            message:
+              "Please ask an English vocabulary, translation, grammar, IELTS reading, or SpellyCraft question.",
           });
         }
         const requestId = randomUUID();

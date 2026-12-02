@@ -119,3 +119,32 @@ test("chat validates message roles, sizes, and the final user turn", async () =>
     (error) => error.code === "INVALID_CHAT_REQUEST",
   );
 });
+
+test("chat supports native-language translation and IELTS reading passage context requests", async () => {
+  const config = createAiConfig({
+    GEMINI_API_KEY_PRIMARY: "test-google-key",
+    AI_PROVIDER_ORDER: "gemini",
+  });
+  let receivedSystemPrompt = "";
+  const answer = createChatAssistant(config, {
+    gemini: async ({ systemPrompt }) => {
+      receivedSystemPrompt = systemPrompt;
+      return { text: "Translation: অন্তর্নিহিত\n---\nMeaning: Suggested though not directly expressed.\n---\nExample: Implicit memory guides daily habits." };
+    },
+  });
+
+  const result = await answer([
+    {
+      role: "user",
+      content:
+        'Translate the English vocabulary word "implicit" into Bangla (context: "In psychology and neuroscience, implicit memory is long-term.").',
+    },
+  ]);
+  assert.match(result.answer, /অন্তর্নিহিত/);
+  assert.match(receivedSystemPrompt, /Translation:/);
+
+  const ieltsResult = await answer([
+    { role: "user", content: "How can I improve my IELTS reading speed in Skills Lab?" },
+  ]);
+  assert.ok(ieltsResult.answer.length > 0);
+});
